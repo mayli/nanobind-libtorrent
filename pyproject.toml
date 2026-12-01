@@ -1,0 +1,29 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind==3.1.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "nanobind-libtorrent"
+version = "0.1.0"
+description = "Minimal nanobind bindings for libtorrent 1.2 metadata"
+requires-python = ">=3.10"
+readme = "README.md"
+
+[tool.scikit-build]
+wheel.packages = []
+wheel.license-files = ["licenses/*.txt"]
+sdist.exclude = ["ext/"]
+
+[tool.cibuildwheel]
+build = "cp312-manylinux_x86_64"
+test-command = "python -m unittest discover -v -s {package}/tests"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+before-all = """
+dnf install -y openssl-devel &&
+curl -fsSL --retry 3 https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2 -o /tmp/boost.tar.bz2 &&
+echo '6478edfe2f3305127cffe8caf73ea0176c53769f4bf1585be237eb30798c3b8e  /tmp/boost.tar.bz2' | sha256sum -c - &&
+tar -xjf /tmp/boost.tar.bz2 -C /opt boost_1_83_0/boost
+"""
+environment = { BOOST_ROOT = "/opt/boost_1_83_0", CMAKE_BUILD_PARALLEL_LEVEL = "4" }
