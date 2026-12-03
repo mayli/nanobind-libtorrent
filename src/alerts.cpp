@@ -46,7 +46,7 @@ std::uint32_t alert_category(const lt::alert &alert) {
 
 nb::bytes read_piece_buffer(const lt::read_piece_alert &alert) {
     if (!alert.buffer)
-        return nb::bytes();
+        return nb::bytes("", 0);
     return nb::bytes(alert.buffer.get(), alert.size);
 }
 

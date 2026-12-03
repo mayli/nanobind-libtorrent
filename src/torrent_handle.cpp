@@ -831,8 +831,12 @@ void bind_torrent_handle(nb::module_ &m) {
         .def("get_torrent_info", &torrent_file_py)
         .def("write_resume_data",
              [](lt::torrent_handle &handle) {
-                 nb::gil_scoped_release release;
-                 return py_lt::entry_to_py(handle.write_resume_data());
+                 lt::entry data;
+                 {
+                     nb::gil_scoped_release release;
+                     data = handle.write_resume_data();
+                 }
+                 return py_lt::entry_to_py(data);
              })
         .def("is_seed", &lt::torrent_handle::is_seed)
         .def("is_finished", &lt::torrent_handle::is_finished)

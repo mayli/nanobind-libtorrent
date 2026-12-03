@@ -1053,15 +1053,31 @@ void bind_session(nb::module_ &m) {
                  nb::gil_scoped_release release;
                  return session->is_paused();
              })
-        .def("get_cache_info", &get_cache_info_py,
+        .def("get_cache_info",
+             [](Session &session, nb::object value, int flags) -> nb::object {
+                 if (nb::isinstance<lt::sha1_hash>(value))
+                     return nb::cast(get_cache_info_hash_py(
+                         session, nb::cast<lt::sha1_hash>(value)));
+                 lt::torrent_handle handle;
+                 if (!value.is_none())
+                     handle = nb::cast<lt::torrent_handle>(value);
+                 lt::cache_status status;
+                 {
+                     nb::gil_scoped_release release;
+                     session->get_cache_info(&status, handle, flags);
+                 }
+                 return nb::cast(status);
+             },
              "handle"_a = nb::none(), "flags"_a = 0)
-        .def("get_cache_info", &get_cache_info_hash_py)
         .def("add_port_mapping",
              [](Session &session, lt::portmap_protocol protocol,
                 int external_port, int local_port) {
-                 nb::gil_scoped_release release;
-                 auto mappings =
-                     session->add_port_mapping(protocol, external_port, local_port);
+                 std::vector<lt::port_mapping_t> mappings;
+                 {
+                     nb::gil_scoped_release release;
+                     mappings = session->add_port_mapping(
+                         protocol, external_port, local_port);
+                 }
                  nb::list result;
                  for (auto mapping : mappings)
                      result.append(static_cast<int>(mapping));

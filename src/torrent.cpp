@@ -86,6 +86,8 @@ std::vector<lt::sha1_hash> hashes_from_py(nb::handle value) {
 std::vector<std::pair<std::string, std::string>>
 headers_from_py(nb::handle value) {
     std::vector<std::pair<std::string, std::string>> result;
+    if (value.is_none())
+        return result;
     for (nb::handle item : nb::borrow<nb::iterable>(value)) {
         nb::tuple pair = nb::borrow<nb::tuple>(item);
         result.emplace_back(py_lt::as_string(pair[0]),
@@ -510,9 +512,9 @@ void bind_torrent_info(nb::module_ &m) {
         .def("add_tracker", &add_tracker_py,
              "url"_a, "tier"_a = 0, "source"_a = 2)
         .def("add_url_seed", &add_url_seed_py, "url"_a, "extern_auth"_a = "",
-             "extra_headers"_a = nb::list())
+             "extra_headers"_a = nb::none())
         .def("add_http_seed", &add_http_seed_py, "url"_a, "extern_auth"_a = "",
-             "extra_headers"_a = nb::list())
+             "extra_headers"_a = nb::none())
         .def("web_seeds", [](const lt::torrent_info &info) {
             return web_seeds_to_py(info.web_seeds());
         })
