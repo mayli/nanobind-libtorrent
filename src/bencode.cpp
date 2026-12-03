@@ -1,8 +1,9 @@
 #include "bencode.hpp"
+#include "python_helpers.hpp"
 
 #include <libtorrent/bdecode.hpp>
 #include <libtorrent/bencode.hpp>
-#include <nanobind/stl/string.h>
+#include "string_caster.hpp"
 
 #include <charconv>
 #include <iterator>
@@ -130,6 +131,39 @@ nb::bytes encode_entry(nb::handle value) {
     std::string encoded;
     lt::bencode(std::back_inserter(encoded), python_to_entry(value));
     return nb::bytes(encoded.data(), encoded.size());
+}
+
+lt::entry py_lt::entry_from_py(nb::handle value) {
+    return python_to_entry(value);
+}
+
+nb::object py_lt::entry_to_py(const lt::entry &value) {
+    switch (value.type()) {
+    case lt::entry::int_t:
+        return nb::int_(value.integer());
+    case lt::entry::string_t:
+        return nb::bytes(value.string().data(), value.string().size());
+    case lt::entry::list_t: {
+        nb::list result;
+        for (const auto &item : value.list())
+            result.append(entry_to_py(item));
+        return result;
+    }
+    case lt::entry::dictionary_t: {
+        nb::dict result;
+        for (const auto &[key, item] : value.dict())
+            result[nb::bytes(key.data(), key.size())] = entry_to_py(item);
+        return result;
+    }
+    case lt::entry::preformatted_t: {
+        nb::list result;
+        for (char byte : value.preformatted())
+            result.append(static_cast<int>(static_cast<unsigned char>(byte)));
+        return nb::tuple(result);
+    }
+    default:
+        return nb::none();
+    }
 }
 
 void bind_bencode(nb::module_ &module) {

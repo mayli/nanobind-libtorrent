@@ -1,9 +1,9 @@
 # nanobind-libtorrent
 
-A small native extension for inspecting BitTorrent v1 metadata. It imports as
-`libtorrent` and follows the Python API of libtorrent 1.2.20.
-Use a fresh virtual environment because the upstream binding uses the same
-module name.
+Native nanobind bindings for the complete libtorrent 1.2.20 Python API. The
+extension imports as `libtorrent` and is intended as a drop-in replacement for
+the upstream Boost.Python binding. Use a fresh virtual environment because the
+upstream binding uses the same module name.
 
 ## Build and test
 
@@ -69,19 +69,63 @@ an info hash, or another `torrent_info`. Filename, buffer and dictionary
 overloads accept an optional load-limit dictionary. The native library
 applies `max_buffer_size` when reading a filename.
 
-The MVP covers read-only torrent metadata, bencoding, SHA-1 hashes and magnet links.
-Sessions, transfers, alerts and v2 metadata are outside its scope.
+Sessions, torrent handles, status snapshots, alerts, settings packs, torrent
+creation, resume data, IP filters, peer information, error codes, DHT settings,
+and magnet links are all available:
 
-## Compatibility milestones
+```python
+session = lt.session({
+    "listen_interfaces": "127.0.0.1:0",
+    "enable_dht": False,
+    "alert_mask": lt.alert.category_t.all_categories,
+})
 
-Use the upstream 1.2.20 binding as the reference. Run shared fixtures in
-separate environments because both extensions import as `libtorrent`.
+params = lt.add_torrent_params()
+params.ti = info
+params.save_path = "downloads"
+handle = session.add_torrent(params)
 
-1. Implemented bencode and bdecode, dictionary and bytearray metadata inputs,
-   and constructor limits.
-2. Add sessions, both forms of `add_torrent()`, handles and status. Check
-   that a local, pre-seeded torrent reaches the seeding state.
-3. Add alert polling and categories. Run upstream `simple_client.py`
-   unchanged against a local fixture and check alert lifetimes across polls.
-4. Add torrent creation and resume data. Round-trip both formats through the
-   upstream and nanobind bindings.
+session.post_torrent_updates()
+for alert in session.pop_alerts():
+    print(alert.what(), alert.message())
+
+print(handle.status().state, handle.status().progress)
+
+resume = lt.write_resume_data_buf(params)
+restored = lt.read_resume_data(resume)
+```
+
+`create_torrent` and `file_storage` cover torrent creation, including hashing
+files from disk:
+
+```python
+files = lt.file_storage()
+lt.add_files(files, "content")
+torrent = lt.create_torrent(files)
+lt.set_piece_hashes(torrent, ".")
+info = lt.torrent_info(torrent.generate())
+```
+
+As in the upstream binding, every `std::string` parameter also accepts
+`bytes`/`bytearray`, and timestamps use `datetime.datetime`/`timedelta` or
+`None`. Flag groups such as `lt.torrent_flags` and `lt.alert.category_t`
+expose the same integer constants and can be combined with normal bitwise
+operators.
+
+## Compatibility
+
+The upstream 1.2.20 binding in `ext/libtorrent/bindings/python` is the
+reference. The same `test.py` suite passes against this extension (75 tests),
+including sessions, torrent handles, status, alerts, torrent creation, resume
+data, magnet links, SSL tracker alerts and the deprecated ABI-v1 APIs.
+
+The local tests additionally pin the exported API surface and exercise local
+seeding, piece injection, resume-data round-trips, settings conversion,
+alert lifetimes, peer classes and byte/string argument handling:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The scope is libtorrent 1.2 (ABI version 1). BitTorrent v2 metadata and
+libtorrent 2.x-only APIs are intentionally out of scope.

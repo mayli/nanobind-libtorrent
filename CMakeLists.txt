@@ -21,6 +21,14 @@ FetchContent_Declare(libtorrent
 )
 FetchContent_MakeAvailable(libtorrent)
 
-nanobind_add_module(libtorrent src/module.cpp src/bencode.cpp)
+nanobind_add_module(libtorrent
+    src/module.cpp
+    src/bencode.cpp
+    src/session.cpp
+    src/torrent.cpp
+    src/torrent_handle.cpp
+    src/alerts.cpp
+    src/misc.cpp
+)
 target_link_libraries(libtorrent PRIVATE torrent-rasterbar)
 install(TARGETS libtorrent LIBRARY DESTINATION . RUNTIME DESTINATION .)
