@@ -325,8 +325,9 @@ void add_piece_str(lt::torrent_handle &handle, int index, nb::handle data,
 
 void add_piece_bytes(lt::torrent_handle &handle, int index, nb::bytes data,
                      int flags) {
+    const char *payload = data.c_str();
     nb::gil_scoped_release release;
-    handle.add_piece(lt::piece_index_t(index), data.c_str(),
+    handle.add_piece(lt::piece_index_t(index), payload,
                      lt::add_piece_flags_t(flags));
 }
 
@@ -631,8 +632,9 @@ void bind_torrent_handle(nb::module_ &m) {
         .def("is_valid", &lt::torrent_handle::is_valid)
         .def("pause",
              [](lt::torrent_handle &handle, nb::handle flags) {
+                 lt::pause_flags_t parsed(py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 handle.pause(lt::pause_flags_t(py_lt::as_int(flags)));
+                 handle.pause(parsed);
              },
              "flags"_a = 0)
         .def("resume",
@@ -664,10 +666,10 @@ void bind_torrent_handle(nb::module_ &m) {
         .def("set_piece_deadline",
              [](lt::torrent_handle &handle, int index, int deadline,
                 nb::handle flags) {
+                 lt::deadline_flags_t parsed(py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 handle.set_piece_deadline(
-                     lt::piece_index_t(index), deadline,
-                     lt::deadline_flags_t(py_lt::as_int(flags)));
+                 handle.set_piece_deadline(lt::piece_index_t(index), deadline,
+                                           parsed);
              },
              "index"_a, "deadline"_a, "flags"_a = 0)
         .def("reset_piece_deadline",
@@ -707,18 +709,18 @@ void bind_torrent_handle(nb::module_ &m) {
         .def("file_status", &file_status_py)
         .def("save_resume_data",
              [](lt::torrent_handle &handle, nb::handle flags) {
+                 lt::resume_data_flags_t parsed(py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 handle.save_resume_data(
-                     lt::resume_data_flags_t(py_lt::as_int(flags)));
+                 handle.save_resume_data(parsed);
              },
              "flags"_a = 0)
         .def("need_save_resume_data", &lt::torrent_handle::need_save_resume_data)
         .def("force_reannounce",
              [](lt::torrent_handle &handle, int seconds, int tracker_index,
                 nb::handle flags) {
+                 lt::reannounce_flags_t parsed(py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 handle.force_reannounce(seconds, tracker_index,
-                                         lt::reannounce_flags_t(py_lt::as_int(flags)));
+                 handle.force_reannounce(seconds, tracker_index, parsed);
              },
              "seconds"_a = 0, "tracker_idx"_a = -1, "flags"_a = 0)
         .def("force_dht_announce",
@@ -746,11 +748,11 @@ void bind_torrent_handle(nb::module_ &m) {
         .def("connect_peer",
              [](lt::torrent_handle &handle, nb::handle endpoint, int source,
                 int flags) {
+                 lt::tcp::endpoint parsed =
+                     py_lt::endpoint_from_py<lt::tcp::endpoint>(endpoint);
                  nb::gil_scoped_release release;
-                 handle.connect_peer(
-                     py_lt::endpoint_from_py<lt::tcp::endpoint>(endpoint),
-                     lt::peer_source_flags_t(source),
-                     lt::pex_flags_t(flags));
+                 handle.connect_peer(parsed, lt::peer_source_flags_t(source),
+                                     lt::pex_flags_t(flags));
              },
              "endpoint"_a, "source"_a = 0, "flags"_a = 0xd)
         .def("set_max_uploads",
@@ -767,9 +769,10 @@ void bind_torrent_handle(nb::module_ &m) {
              [](lt::torrent_handle &handle, nb::handle path,
                 nb::handle flags) {
                  std::string target = py_lt::as_string(path);
+                 auto parsed = static_cast<lt::move_flags_t>(
+                     py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 handle.move_storage(target,
-                                     lt::move_flags_t(py_lt::as_int(flags)));
+                 handle.move_storage(target, parsed);
              },
              "path"_a, "flags"_a = static_cast<int>(lt::move_flags_t::always_replace_files))
         .def("info_hash", &lt::torrent_handle::info_hash)

@@ -327,8 +327,8 @@ void create_torrent_add_tracker(lt::create_torrent &torrent, std::string url,
 }
 
 void create_torrent_add_similar_torrent(lt::create_torrent &torrent,
-                                        nb::handle hash) {
-    torrent.add_similar_torrent(sha1_from_bytes(hash));
+                                        const lt::sha1_hash &hash) {
+    torrent.add_similar_torrent(hash);
 }
 
 void set_piece_hashes_py(lt::create_torrent &torrent, std::string path) {

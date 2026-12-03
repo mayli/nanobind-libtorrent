@@ -973,8 +973,9 @@ void bind_session(nb::module_ &m) {
         .def("async_add_torrent", &async_add_torrent_py, "params"_a)
         .def("remove_torrent",
              [](Session &session, const lt::torrent_handle &handle, nb::handle option) {
+                 lt::remove_flags_t flags(py_lt::as_int(option));
                  nb::gil_scoped_release release;
-                 session->remove_torrent(handle, lt::remove_flags_t(py_lt::as_int(option)));
+                 session->remove_torrent(handle, flags);
              },
              "handle"_a, "option"_a = 0)
         .def("status",
@@ -1090,9 +1091,9 @@ void bind_session(nb::module_ &m) {
              })
         .def("reopen_network_sockets",
              [](Session &session, nb::handle flags) {
+                 lt::reopen_network_flags_t parsed(py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 session->reopen_network_sockets(
-                     lt::reopen_network_flags_t(py_lt::as_int(flags)));
+                 session->reopen_network_sockets(parsed);
              },
              "flags"_a = 0)
         .def("set_peer_class_filter",
@@ -1190,10 +1191,9 @@ void bind_session(nb::module_ &m) {
         .def("dht_announce",
              [](Session &session, const lt::sha1_hash &hash, int port,
                 nb::handle flags) {
+                 lt::dht::announce_flags_t parsed(py_lt::as_int(flags));
                  nb::gil_scoped_release release;
-                 session->dht_announce(
-                     hash, port,
-                     lt::dht::announce_flags_t(py_lt::as_int(flags)));
+                 session->dht_announce(hash, port, parsed);
              },
              "info_hash"_a, "port"_a = 0, "flags"_a = 0)
         .def("dht_live_nodes",
@@ -1204,9 +1204,10 @@ void bind_session(nb::module_ &m) {
         .def("dht_sample_infohashes",
              [](Session &session, nb::handle endpoint,
                 const lt::sha1_hash &target) {
+                 lt::udp::endpoint parsed =
+                     py_lt::endpoint_from_py<lt::udp::endpoint>(endpoint);
                  nb::gil_scoped_release release;
-                 session->dht_sample_infohashes(
-                     py_lt::endpoint_from_py<lt::udp::endpoint>(endpoint), target);
+                 session->dht_sample_infohashes(parsed, target);
              })
         .def("id",
              [](Session &session) {
@@ -1219,10 +1220,10 @@ void bind_session(nb::module_ &m) {
                  lt::error_code error;
                  std::string interface_name =
                      interface.is_none() ? std::string() : py_lt::as_string(interface);
+                 const char *interface_ptr =
+                     interface.is_none() ? nullptr : interface_name.c_str();
                  nb::gil_scoped_release release;
-                 session->listen_on({min, max}, error,
-                                   interface.is_none() ? nullptr : interface_name.c_str(),
-                                   flags);
+                 session->listen_on({min, max}, error, interface_ptr, flags);
                  if (error)
                      throw lt::system_error(error);
              },
